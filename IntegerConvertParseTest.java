@@ -1,7 +1,14 @@
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
@@ -786,13 +793,120 @@ class IntegerConvertParseTest {
 			"0b11111100111111011111111011111111"
 	};
 
+    static boolean validBranch = true;
+    static Set<String> branches = new HashSet<String>(Arrays.asList("main","parse","exceptions","bin2hex"));
+    
+    private static String checkOriginalBranch(String sha) {
+		BufferedReader br;
+		String[] cmd = { "git", "switch", "-" };
+		String output = sha;
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		
+		String[] cmd2 = {"git","branch"};
+		pb = new ProcessBuilder(cmd2);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd2");
+		}
+		
+		String[] cmd3 = { "git", "checkout", sha };
+		pb = new ProcessBuilder(cmd3);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd3");
+		}
+		return output;
+   	
+    }
+    
 	/**
-	 * Sets the up before class.
+	 * Extract process output.
+	 *
+	 * @param br the br
+	 * @return the array list
+	 * @throws Exception the exception
+	 */
+	private static String extractActiveBranch(BufferedReader br) throws Exception {
+		String output;
+		while ((output = br.readLine()) != null) {
+			if (output.contains("*")) {
+				if (output.contains("HEAD detached")) {
+					output = output.replaceAll(".*at\s+(\\w+).*","$1");
+				} else {
+					output = output.replaceAll(".*\\s+", "");
+				}
+				return output;
+			}
+		}
+		return "main";
+	}
+
+	/**
+	 * Execute process.
+	 *
+	 * @param cmd       the cmd
+	 * @param directory the directory
+	 * @param timeout   the timeout
+	 * @return the process results
+	 */
+	private static String getActiveBranch() {
+		BufferedReader br;
+		String[] cmd = { "git", "branch" };
+		String output = "main";
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		if (!branches.contains(output)) {
+			output = checkOriginalBranch(output);
+		}
+		return output;
+	}
+    
+    
+    /**
+     * Gets the operating system from the System.
+     *
+     * @return the operating system from the 
+     */
+    private static String getOperatingSystem() {
+    	String os = System.getProperty("os.name");
+    	return os;
+    }
+	
+	/**
+	 * Determines which OS the test is running on, as it makes a difference
 	 *
 	 * @throws Exception the exception
 	 */
 	@BeforeAll
 	static void setUpBeforeClass() throws Exception {
+		System.out.println("Running on: "+getOperatingSystem());
+		String branch = getActiveBranch();
+		validBranch = branches.contains(branch);
 	}
 
 	/**
@@ -829,6 +943,7 @@ class IntegerConvertParseTest {
 	@Order(1)
 	//@Disabled
 	void test_BasicParseByte() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("BasicParseByte Test:");
 		System.out.print("   Demonstrate converting each digit: ");
 		assertEquals(0,IntegerConvert.parseByte("0"));
@@ -869,7 +984,7 @@ class IntegerConvertParseTest {
 		System.out.println("PASSED");
 		System.out.print("   Convert explicit positive numbers: ");
 		
-		// test explict positive number
+		// test explicit positive number
 		assertEquals(1,IntegerConvert.parseByte("+1"));
 		assertEquals(127,IntegerConvert.parseByte("+127"));
 		assertEquals(0,IntegerConvert.parseByte("+0"));
@@ -892,6 +1007,7 @@ class IntegerConvertParseTest {
 	@Order(2)
 	//@Disabled
 	void test_BasicParseInt() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("BasicParseInt Test:");
 		System.out.print("   Demonstrate converting each digit: ");
 		assertEquals(0,IntegerConvert.parseInt("0"));
@@ -935,7 +1051,7 @@ class IntegerConvertParseTest {
 		System.out.println("PASSED");
 		
 		System.out.print("   Convert explicit positive numbers: ");
-		// test explict positive number
+		// test explicit positive number
 		assertEquals(1,IntegerConvert.parseInt("+1"));
 		assertEquals(2147483647,IntegerConvert.parseInt("+2147483647"));
 		assertEquals(0,IntegerConvert.parseInt("+0"));
@@ -957,6 +1073,7 @@ class IntegerConvertParseTest {
 	@Test
 	@Order(3)
 	void test_BasicBinStrToByte() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("BasicParseBinStrToByte Test:");
 
 		System.out.print("   Testing all 256 binary string conversions: ");
@@ -982,6 +1099,7 @@ class IntegerConvertParseTest {
 	@Test
 	@Order(4)
 	void test_BasicBinStrToInt() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("BasicParseBinStrToInt Test:");
 		System.out.print("   Testing conversion of Max, -1, min binary strings: ");
 		assertEquals( 2147483647,IntegerConvert.parseBinStrToInt("0b0111_1111_1111_1111_1111_1111_1111_1111"));

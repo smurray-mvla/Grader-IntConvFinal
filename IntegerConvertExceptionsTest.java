@@ -1,12 +1,17 @@
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.math.BigInteger;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
@@ -19,14 +24,119 @@ import org.junit.jupiter.api.TestMethodOrder;
 @TestMethodOrder(OrderAnnotation.class)
 class IntegerConvertExceptionsTest {
 
+    static boolean validBranch = true;
+    static Set<String> branches = new HashSet<String>(Arrays.asList("main","exceptions","bin2hex"));
+   
+    private static String checkOriginalBranch(String sha) {
+		BufferedReader br;
+		String[] cmd = { "git", "switch", "-" };
+		String output = sha;
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		
+		String[] cmd2 = {"git","branch"};
+		pb = new ProcessBuilder(cmd2);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd2");
+		}
+		
+		String[] cmd3 = { "git", "checkout", sha };
+		pb = new ProcessBuilder(cmd3);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd3");
+		}
+		return output;
+   	
+    }
+    
+	/**
+	 * Extract process output.
+	 *
+	 * @param br the br
+	 * @return the array list
+	 * @throws Exception the exception
+	 */
+	private static String extractActiveBranch(BufferedReader br) throws Exception {
+		String output;
+		while ((output = br.readLine()) != null) {
+			if (output.contains("*")) {
+				if (output.contains("HEAD detached")) {
+					output = output.replaceAll(".*at\s+(\\w+).*","$1");
+				} else {
+					output = output.replaceAll(".*\\s+", "");
+				}
+				return output;
+			}
+		}
+		return "main";
+	}
 
 	/**
-	 * Sets the up before class.
+	 * Execute process.
+	 *
+	 * @param cmd       the cmd
+	 * @param directory the directory
+	 * @param timeout   the timeout
+	 * @return the process results
+	 */
+	private static String getActiveBranch() {
+		BufferedReader br;
+		String[] cmd = { "git", "branch" };
+		String output = "main";
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		if (!branches.contains(output)) {
+			output = checkOriginalBranch(output);
+		}
+		return output;
+	}    
+    
+    /**
+     * Gets the operating system from the System.
+     *
+     * @return the operating system from the 
+     */
+    private static String getOperatingSystem() {
+    	String os = System.getProperty("os.name");
+    	return os;
+    }
+	
+	/**
+	 * Determines which OS the test is running on, as it makes a difference
 	 *
 	 * @throws Exception the exception
 	 */
 	@BeforeAll
 	static void setUpBeforeClass() throws Exception {
+		System.out.println("Running on: "+getOperatingSystem());
+		String branch = getActiveBranch();
+		validBranch = branches.contains(branch);
 	}
 
 	/**
@@ -63,6 +173,7 @@ class IntegerConvertExceptionsTest {
 	@Test
 	@Order(1)
 	void test_parseByteExceptions() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nparseByte Exception Test:");
 		System.out.print("   Testing No Data checks: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("+");});
@@ -85,7 +196,9 @@ class IntegerConvertExceptionsTest {
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("-2z3");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("_4");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("_42q");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("-12@");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("57a9");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("57A9");});
 		System.out.println("PASSED");
 		System.out.print("   Testing Bounds: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseByte("128");});
@@ -105,6 +218,7 @@ class IntegerConvertExceptionsTest {
 	@Test
 	@Order(2)
 	void test_parseIntExceptions() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nparseInt Exception Test:");
 		System.out.print("   Testing No Data checks: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("+");});
@@ -128,6 +242,8 @@ class IntegerConvertExceptionsTest {
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("_4");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("_42q");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("57a9");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("57A9");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseInt("57@");});
 		System.out.println("PASSED");
 		System.out.print("   Testing Bounds: ");
 		BigInteger value = new BigInteger(Long.toString(Long.MAX_VALUE));
@@ -154,6 +270,7 @@ class IntegerConvertExceptionsTest {
 	@Test
 	@Order(3)
 	void test_parseBinStrToByteExceptions() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nparseBinStrToByte Exception Test:");
 		System.out.print("   Testing No Data checks: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("");});
@@ -178,12 +295,15 @@ class IntegerConvertExceptionsTest {
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b0110z10");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b001_1_2");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b10111z");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b-10111");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b1-0111");});
 		System.out.println("PASSED");
 		System.out.print("   Testing Bounds: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b000000000");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b000000001");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b101011010");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b111111110");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b1111_1111_1111_1111_1111_1110_0000_0000");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToByte("0b010101010");});
 		System.out.println("PASSED");
 
@@ -195,6 +315,7 @@ class IntegerConvertExceptionsTest {
 	 * Tests exceptions for parseBinStrToInt.
 	 */
 	void test_parseBinStrToIntExceptions() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nparseBinStrToInt Exception Test:");
 		System.out.print("   Testing No Data checks: ");
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("");});
@@ -219,6 +340,8 @@ class IntegerConvertExceptionsTest {
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("0b0110z10");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("0b001_1_2");});
 		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("0b10111z");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("0b-10111");});
+		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseBinStrToInt("0b1-0111");});
 		System.out.println("PASSED");
 		System.out.print("   Testing Bounds: ");
 		String bigData = "0b0_0000_0000_0000_0000_0000_0000_0000_0000";
@@ -233,84 +356,4 @@ class IntegerConvertExceptionsTest {
 
 	}
 	
-
-	/**
-	 * Tests exceptions for parseHexStrToByte.
-	 */
-	@Test
-	@Order(5)
-	@Disabled
-	void test_parseHexStrToByteExceptions() {
-		System.out.println("\nparseHexStrToByte Exception Test:");
-		System.out.print("   Testing No Data checks: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0b");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("x");});
-		System.out.println("PASSED");
-		System.out.print("   Testing Bad Character checks: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0b2");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0b3");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("Ob10");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xpz");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x9x");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xx8");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x7g");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xq3");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x56h");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x-4");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x+3");});
-		System.out.println("PASSED");
-		System.out.print("   Testing Bounds: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x000");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x001");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xdc9");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x___111");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x600d");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xaced");});
-		System.out.println("PASSED");
-
-	}
-
-	/**
-	 * Tests exceptions for parseHexStrToInt.
-	 */
-	@Test
-	@Order(6)
-	@Disabled
-	void test_parseHexStrToIntExceptions() {
-		System.out.println("\nparseHexStrToInt Exception Test:");
-		System.out.print("   Testing No Data checks: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0b");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("b");});
-		System.out.println("PASSED");
-		System.out.print("   Testing Bad Character checks: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0b2");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0b3");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("Ob10");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0xpz");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x9x");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0xx8");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x7g");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0xq3");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x56h");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x-4");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToInt("0x+3");});
-		System.out.println("PASSED");
-		System.out.print("   Testing Bounds: ");
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x000000000");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x000000001");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x1fedc980a");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x___111111111");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0x600dbeefa");});
-		assertThrows(NumberFormatException.class, () -> {IntegerConvert.parseHexStrToByte("0xaced_acedf");});
-		System.out.println("PASSED");
-
-	}
-	
-
 }

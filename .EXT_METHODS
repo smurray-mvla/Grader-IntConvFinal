@@ -1,1 +1,1 @@
--f src/IntegerConvert.java -m main -l extractMain.log
+-f src/IntegerConvert.java -r -m main -l extMain.log -x parseInt parseByte parseBinStrToInt parseBinStrToByte intToBinaryString intToHexString byteToBinaryString byteToHexString

@@ -1,7 +1,14 @@
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
@@ -1556,15 +1563,122 @@ class IntegerConvertInt2BinOrHexTest {
 			"0xfcfdfeff"
 	};
 	
+    static boolean validBranch = true;
+    static Set<String> branches = new HashSet<String>(Arrays.asList("main","bin2hex"));
+    
+    private static String checkOriginalBranch(String sha) {
+		BufferedReader br;
+		String[] cmd = { "git", "switch", "-" };
+		String output = sha;
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		
+		String[] cmd2 = {"git","branch"};
+		pb = new ProcessBuilder(cmd2);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd2");
+		}
+		
+		String[] cmd3 = { "git", "checkout", sha };
+		pb = new ProcessBuilder(cmd3);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			proc.waitFor();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd3");
+		}
+		return output;
+   	
+    }
+    
 	/**
-	 * Sets the up before class.
+	 * Extract process output.
+	 *
+	 * @param br the br
+	 * @return the array list
+	 * @throws Exception the exception
+	 */
+	private static String extractActiveBranch(BufferedReader br) throws Exception {
+		String output;
+		while ((output = br.readLine()) != null) {
+			if (output.contains("*")) {
+				if (output.contains("HEAD detached")) {
+					output = output.replaceAll(".*at\s+(\\w+).*","$1");
+				} else {
+					output = output.replaceAll(".*\\s+", "");
+				}
+				return output;
+			}
+		}
+		return "main";
+	}
+
+	/**
+	 * Execute process.
+	 *
+	 * @param cmd       the cmd
+	 * @param directory the directory
+	 * @param timeout   the timeout
+	 * @return the process results
+	 */
+	private static String getActiveBranch() {
+		BufferedReader br;
+		String[] cmd = { "git", "branch" };
+		String output = "main";
+		ProcessBuilder pb = new ProcessBuilder(cmd);
+		pb.redirectErrorStream(true);
+		try {
+			Process proc = pb.start();
+			br = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+			proc.waitFor();
+			output = extractActiveBranch(br);
+			br.close();
+		} catch (Exception e) {
+			System.out.println("Exception executing cmd");
+		}
+		if (!branches.contains(output)) {
+			output = checkOriginalBranch(output);
+		}
+		return output;
+	}
+    
+    
+    /**
+     * Gets the operating system from the System.
+     *
+     * @return the operating system from the 
+     */
+    private static String getOperatingSystem() {
+    	String os = System.getProperty("os.name");
+    	return os;
+    }
+	
+	/**
+	 * Determines which OS the test is running on, as it makes a difference
 	 *
 	 * @throws Exception the exception
 	 */
 	@BeforeAll
 	static void setUpBeforeClass() throws Exception {
+		System.out.println("Running on: "+getOperatingSystem());
+		String branch = getActiveBranch();
+		validBranch = branches.contains(branch);
 	}
-
+	
 	/**
 	 * Tear down after class.
 	 *
@@ -1599,6 +1713,7 @@ class IntegerConvertInt2BinOrHexTest {
 	@Test
 	@Order(1)
 	void test_ByteToBinaryString() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nByteToBinaryString Test:");
 
 		System.out.print("   Testing all 256 binary string conversions: ");
@@ -1618,6 +1733,7 @@ class IntegerConvertInt2BinOrHexTest {
 	@Test
 	@Order(2)
 	void test_IntToBinaryString() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nIntToBinaryString Test:");
 		System.out.print("   Testing conversion of Max, -1, min binary strings: ");
 		assertEquals("0b01111111111111111111111111111111","0b"+IntegerConvert.intToBinaryString(2147483647));
@@ -1643,6 +1759,7 @@ class IntegerConvertInt2BinOrHexTest {
 	@Test
 	@Order(3)
 	void test_ByteToHexString() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nByte to Hex String Test: ");
 		System.out.print("   Testing all 256 possible hex string values for a byte: ");
 		int ptr = 0;
@@ -1660,6 +1777,7 @@ class IntegerConvertInt2BinOrHexTest {
 	@Test
 	@Order(4)
 	void test_IntToHexString() {
+		Assumptions.assumeTrue(validBranch);
 		System.out.println("\nInt to Hex String Test:");
 		System.out.print("   Testing conversion of Max, -1, min binary strings: ");
 		assertEquals("0x7fffffff","0x"+IntegerConvert.intToHexString(2147483647));
